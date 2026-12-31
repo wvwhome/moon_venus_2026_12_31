@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<!--
+  moon_venus_2026_12_31.html
+
+  Venus, the Moon, Mars and Jupiter before dawn on December 31, 2026, drawn as seen from
+  one spot in Vermont. Set a start and stop time, then press Start to run the clock.
+  Self-contained: no internet needed. Positions are from NASA/JPL Horizons (fetched
+  12/31/26), shifted from the Earth's center to the site in SITE below.
+  Copied from moon_jupiter_2026_12_28.html.
+
+  Change History
+  12/31/26: Initial.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venus, Moon, Mars and Jupiter, December 31, 2026</title>
+<style>
+  :root { --snow:#e4ebf2; --drift:#d3dde8; --line:#a9b8ca; --ink:#16213a; --soft:#4a5a75; --lake:#24508a; --alert:#9c2f12; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--snow); color:var(--ink); color-scheme:light;
+         font:400 1rem/1.5 Bahnschrift,"DIN Alternate","Avenir Next",Avenir,"Segoe UI",sans-serif; }
+  .stage { position:relative; height:clamp(340px,58vh,640px); background:#0b1230; color:#fff; overflow:hidden; }
+  .stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .over { position:absolute; left:clamp(16px,3vw,40px); top:clamp(12px,2.4vw,28px); pointer-events:none; text-shadow:0 1px 6px rgba(8,14,38,.55); }
+  h1 { font-size:1.0625rem; font-weight:400; margin:0; }
+  .clock { font-size:clamp(2.4rem,6vw,4.25rem); line-height:1.05; font-weight:600; font-stretch:85%; font-variant-numeric:tabular-nums; }
+  .over p { margin:.2rem 0 0; }
+  main { max-width:1240px; margin:0 auto; padding:0 clamp(16px,3vw,40px) 48px; }
+  .controls { display:flex; flex-wrap:wrap; gap:14px 18px; align-items:end; padding:20px 0 14px; }
+  .field { display:grid; gap:4px; font-size:.9375rem; color:var(--soft); }
+  input[type=datetime-local], select, button { font:inherit; font-size:1rem; color:var(--ink); min-height:44px; border:1px solid var(--line); background:#fff; border-radius:4px; padding:6px 10px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--ink); }
+  #run { background:var(--ink); color:#fff; border-color:var(--ink); font-size:1.1875rem; font-weight:600; min-width:7.5rem; }
+  #run:hover { background:var(--lake); border-color:var(--lake); }
+  :focus-visible { outline:3px solid #2f6fd0; outline-offset:2px; }
+  .check { display:flex; align-items:center; gap:8px; min-height:44px; }
+  .check input { width:20px; height:20px; accent-color:var(--ink); }
+  #msg { color:var(--alert); margin:0 0 10px; }
+  #msg:empty { display:none; }
+  .chart { position:relative; height:170px; border-radius:4px; overflow:hidden; }
+  .chart:focus-within { outline:3px solid #2f6fd0; outline-offset:2px; }
+  .chart canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .chart input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:ew-resize; }
+  .under { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 24px; color:var(--soft); font-size:.9375rem; margin-top:8px; }
+  .under p { margin:0; }
+  .key { display:flex; flex-wrap:wrap; gap:4px 18px; color:var(--ink); }
+  .key span::before { content:""; display:inline-block; width:22px; height:8px; margin-right:7px; vertical-align:middle; border:1px solid var(--ink); border-radius:2px; }
+  .key .moon::before { background:#f6f3e6; } .key .venus::before { background:#b5f2dc; } .key .jupiter::before { background:#ffd98a; } .key .mars::before { background:#ff8a5c; }
+  .cols { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:36px clamp(28px,5vw,72px); margin-top:30px; }
+  h2 { font-size:1.375rem; font-weight:600; line-height:1.25; margin:0 0 8px; }
+  h2:not(:first-child) { margin-top:30px; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--line); font-weight:400; vertical-align:top; }
+  thead th { color:var(--soft); font-size:.9375rem; }
+  tbody th { font-weight:600; }
+  td.n, th.n { text-align:right; }
+  .times { list-style:none; margin:0; padding:0; }
+  .times button { display:grid; grid-template-columns:6.6rem 1fr; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:8px 0; }
+  .times button:hover { background:var(--drift); }
+  .times time { font-weight:600; font-variant-numeric:tabular-nums; }
+  .note { max-width:68ch; }
+  @media (max-width:820px) { .cols { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:520px) { th, td { padding-right:8px; font-size:.9375rem; } #run { flex:1; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <canvas id="sky" role="img" aria-label="Venus, the Moon, Spica, Mars, Regulus and Jupiter in the sky at the time shown"></canvas>
+  <div class="over">
+    <h1>Venus to Jupiter before dawn, from Vermont</h1>
+    <div class="clock" id="clock"></div>
+    <p id="day"></p>
+    <p id="look"></p>
+    <p id="moonaz"></p>
+  </div>
+</div>
+
+<main>
+  <div class="controls">
+    <label class="field">Start time <input type="datetime-local" id="from"></label>
+    <label class="field">Stop time <input type="datetime-local" id="to"></label>
+    <button id="run" type="button">Start</button>
+    <button id="now" type="button">Show now</button>
+    <label class="field">Speed
+      <select id="speed">
+        <option value="1">Real time</option>
+        <option value="60">1 min per second</option>
+        <option value="300" selected>5 min per second</option>
+        <option value="900">15 min per second</option>
+        <option value="1800">30 min per second</option>
+      </select></label>
+    <label class="field">View
+      <select id="view">
+        <option value="wide">Whole sky</option>
+        <option value="spica">Moon and Spica</option>
+        <option value="leo">Jupiter, Regulus, Mars</option>
+      </select></label>
+    <label class="check"><input type="checkbox" id="loop"> Repeat</label>
+  </div>
+  <p id="msg" role="alert"></p>
+
+  <div class="chart">
+    <canvas id="chart"></canvas>
+    <input type="range" id="scrub" step="60000" aria-label="Time">
+  </div>
+  <div class="under">
+    <p>Height above the horizon. Drag across it to set the time.</p>
+    <p class="key"><span class="venus">Venus</span><span class="moon">Moon</span><span class="jupiter">Jupiter</span><span class="mars">Mars</span></p>
+  </div>
+
+  <div class="cols">
+    <section>
+      <h2>How far apart</h2>
+      <table>
+        <thead><tr><th scope="col">Between</th><th scope="col" class="n">Degrees</th><th scope="col" class="n">Arcseconds</th><th scope="col" class="n">Moon widths</th></tr></thead>
+        <tbody id="gaps"></tbody>
+      </table>
+      <h2>Where to look</h2>
+      <table>
+        <thead><tr><th scope="col">Object</th><th scope="col">Height</th><th scope="col">Azimuth</th><th scope="col">Rises</th><th scope="col">Sets</th></tr></thead>
+        <tbody id="where"></tbody>
+      </table>
+    </section>
+    <section>
+      <h2>Times for your location</h2>
+      <ul class="times" id="times"></ul>
+    </section>
+  </div>
+
+  <h2 style="margin-top:36px">How this compares with the description</h2>
+  <p class="note" id="note"></p>
+  <p class="note" id="note2"></p>
+  <p class="note">All times are Eastern Standard Time. Azimuth is measured clockwise from true north: east is 90°, south 180°, west 270°. Positions come from NASA/JPL Horizons and are worked out for <span id="site"></span>. Hills and trees will delay the rise times.</p>
+</main>
+
+<script>
+const version_id = '12/31/26 A';
+console.log('start moon_venus_2026_12_31.html version:', version_id);
+
+const SITE = { lat: 44.18, lon: -73.22, elev: 60 };
+// ---- positions -------------------------------------------------------------
+// Earth-centred apparent places from NASA/JPL Horizons, every 30 minutes.
+// Columns: right ascension (deg), declination (deg), distance (km); the Moon also has
+// lit fraction (%), apparent diameter (arcsec) and direction away from the Sun (deg), as does Venus.
+const D2R = Math.PI / 180, R2D = 180 / Math.PI, AU = 149597870.7;
+const EST = -5 * 3600e3;
+const DATA0 = Date.UTC(2026, 11, 30, 21, 0), STEP = 30 * 60e3;
+const EPH = {
+  sun: [[279.98277,-23.12041,147108136],[280.0058,-23.11894,147108090],[280.02883,-23.11747,147108043],[280.05186,-23.116,147107997],[280.07489,-23.11453,147107951],[280.09792,-23.11305,147107906],[280.12095,-23.11157,147107861],[280.14397,-23.11008,147107816],[280.167,-23.10859,147107772],[280.19003,-23.1071,147107727],[280.21306,-23.10561,147107684],[280.23608,-23.10411,147107640],[280.25911,-23.1026,147107597],[280.28213,-23.1011,147107554],[280.30516,-23.09959,147107512],[280.32818,-23.09808,147107469],[280.35121,-23.09656,147107428],[280.37423,-23.09504,147107386],[280.39725,-23.09352,147107345],[280.42028,-23.092,147107304],[280.4433,-23.09047,147107263],[280.46632,-23.08894,147107223],[280.48934,-23.0874,147107183],[280.51236,-23.08586,147107143],[280.53538,-23.08432,147107104],[280.5584,-23.08277,147107065],[280.58142,-23.08122,147107026],[280.60444,-23.07967,147106988],[280.62746,-23.07812,147106950],[280.65048,-23.07656,147106912],[280.6735,-23.075,147106875],[280.69651,-23.07343,147106838],[280.71953,-23.07186,147106801],[280.74255,-23.07029,147106765],[280.76556,-23.06871,147106729],[280.78858,-23.06713,147106693],[280.81159,-23.06555,147106657],[280.8346,-23.06397,147106622],[280.85762,-23.06238,147106587],[280.88063,-23.06078,147106553],[280.90364,-23.05919,147106518],[280.92666,-23.05759,147106485],[280.94967,-23.05599,147106451],[280.97268,-23.05438,147106418],[280.99569,-23.05277,147106385],[281.0187,-23.05116,147106352],[281.04171,-23.04954,147106320],[281.06472,-23.04793,147106288],[281.08773,-23.0463,147106256],[281.11074,-23.04468,147106224],[281.13374,-23.04305,147106193],[281.15675,-23.04142,147106162],[281.17976,-23.03978,147106132],[281.20277,-23.03814,147106102],[281.22577,-23.0365,147106072],[281.24878,-23.03485,147106042],[281.27178,-23.0332,147106013],[281.29479,-23.03155,147105984],[281.31779,-23.0299,147105956],[281.34079,-23.02824,147105927],[281.3638,-23.02657,147105899]],
+  moon: [[187.81593,-7.60659,385415,49.26,1859.6,293.21],[188.06035,-7.72819,385534,49.04,1859.1,293.18],[188.30476,-7.84959,385652,48.82,1858.5,293.15],[188.54916,-7.97076,385771,48.6,1857.9,293.12],[188.79355,-8.09172,385889,48.39,1857.4,293.09],[189.03795,-8.21246,386007,48.17,1856.8,293.06],[189.28234,-8.33298,386125,47.95,1856.2,293.02],[189.52674,-8.45328,386242,47.74,1855.7,292.99],[189.77114,-8.57335,386359,47.52,1855.1,292.95],[190.01555,-8.6932,386476,47.3,1854.5,292.92],[190.25996,-8.81282,386593,47.09,1854,292.88],[190.50439,-8.93221,386710,46.87,1853.4,292.84],[190.74884,-9.05137,386826,46.66,1852.9,292.81],[190.9933,-9.17029,386942,46.44,1852.3,292.77],[191.23778,-9.28898,387058,46.23,1851.7,292.73],[191.48228,-9.40744,387173,46.01,1851.2,292.69],[191.7268,-9.52566,387289,45.8,1850.6,292.65],[191.97135,-9.64363,387404,45.58,1850.1,292.61],[192.21592,-9.76137,387519,45.37,1849.5,292.57],[192.46053,-9.87886,387633,45.15,1849,292.53],[192.70517,-9.99611,387747,44.94,1848.5,292.49],[192.94984,-10.11311,387861,44.72,1847.9,292.45],[193.19455,-10.22986,387975,44.51,1847.4,292.4],[193.4393,-10.34636,388088,44.3,1846.8,292.36],[193.68409,-10.46261,388202,44.09,1846.3,292.32],[193.92893,-10.57861,388315,43.87,1845.7,292.27],[194.17381,-10.69435,388427,43.66,1845.2,292.23],[194.41874,-10.80984,388539,43.45,1844.7,292.18],[194.66371,-10.92507,388652,43.24,1844.1,292.14],[194.90874,-11.04003,388763,43.02,1843.6,292.09],[195.15382,-11.15474,388875,42.81,1843.1,292.04],[195.39896,-11.26918,388986,42.6,1842.6,291.99],[195.64416,-11.38336,389097,42.39,1842,291.94],[195.88942,-11.49727,389208,42.18,1841.5,291.9],[196.13474,-11.61091,389318,41.97,1841,291.85],[196.38012,-11.72428,389428,41.76,1840.5,291.8],[196.62557,-11.83738,389538,41.55,1840,291.75],[196.87109,-11.95021,389647,41.34,1839.4,291.69],[197.11668,-12.06276,389756,41.13,1838.9,291.64],[197.36234,-12.17504,389865,40.92,1838.4,291.59],[197.60808,-12.28704,389974,40.71,1837.9,291.54],[197.85389,-12.39875,390082,40.5,1837.4,291.49],[198.09978,-12.51019,390190,40.29,1836.9,291.43],[198.34575,-12.62134,390298,40.09,1836.4,291.38],[198.59181,-12.73221,390405,39.88,1835.9,291.32],[198.83794,-12.84279,390512,39.67,1835.4,291.27],[199.08417,-12.95309,390619,39.46,1834.9,291.21],[199.33048,-13.06309,390725,39.26,1834.4,291.15],[199.57688,-13.1728,390831,39.05,1833.9,291.1],[199.82338,-13.28222,390937,38.85,1833.4,291.04],[200.06997,-13.39135,391043,38.64,1832.9,290.98],[200.31665,-13.50018,391148,38.43,1832.4,290.92],[200.56343,-13.60871,391252,38.23,1831.9,290.86],[200.81031,-13.71695,391357,38.02,1831.4,290.8],[201.05729,-13.82488,391461,37.82,1830.9,290.74],[201.30437,-13.93251,391565,37.62,1830.4,290.68],[201.55156,-14.03983,391668,37.41,1829.9,290.62],[201.79886,-14.14685,391772,37.21,1829.5,290.56],[202.04626,-14.25357,391875,37,1829,290.5],[202.29377,-14.35997,391977,36.8,1828.5,290.43],[202.5414,-14.46607,392079,36.6,1828,290.37]],
+  venus: [[230.85471,-15.09703,96462617,48.11,25.9,287.85],[230.87543,-15.10204,96486285,48.12,25.9,287.84],[230.89615,-15.10705,96509953,48.13,25.9,287.84],[230.91687,-15.11206,96533621,48.14,25.9,287.83],[230.9376,-15.11707,96557289,48.15,25.9,287.82],[230.95833,-15.12208,96580958,48.17,25.8,287.82],[230.97907,-15.12709,96604627,48.18,25.8,287.81],[230.99981,-15.13209,96628296,48.19,25.8,287.81],[231.02056,-15.1371,96651965,48.2,25.8,287.8],[231.04131,-15.14211,96675635,48.21,25.8,287.79],[231.06206,-15.14712,96699305,48.22,25.8,287.79],[231.08282,-15.15212,96722975,48.23,25.8,287.78],[231.10359,-15.15713,96746645,48.25,25.8,287.77],[231.12435,-15.16214,96770315,48.26,25.8,287.77],[231.14512,-15.16714,96793986,48.27,25.8,287.76],[231.1659,-15.17215,96817657,48.28,25.8,287.75],[231.18668,-15.17715,96841328,48.29,25.8,287.75],[231.20746,-15.18216,96864999,48.3,25.8,287.74],[231.22825,-15.18716,96888671,48.32,25.8,287.73],[231.24904,-15.19217,96912343,48.33,25.8,287.73],[231.26983,-15.19717,96936015,48.34,25.8,287.72],[231.29063,-15.20217,96959687,48.35,25.7,287.71],[231.31144,-15.20718,96983359,48.36,25.7,287.71],[231.33224,-15.21218,97007032,48.37,25.7,287.7],[231.35306,-15.21718,97030705,48.38,25.7,287.69],[231.37387,-15.22219,97054378,48.4,25.7,287.69],[231.39469,-15.22719,97078051,48.41,25.7,287.68],[231.41552,-15.23219,97101724,48.42,25.7,287.68],[231.43634,-15.23719,97125398,48.43,25.7,287.67],[231.45718,-15.2422,97149071,48.44,25.7,287.66],[231.47801,-15.2472,97172745,48.45,25.7,287.65],[231.49885,-15.2522,97196420,48.46,25.7,287.65],[231.5197,-15.2572,97220094,48.48,25.7,287.64],[231.54055,-15.2622,97243769,48.49,25.7,287.63],[231.5614,-15.2672,97267443,48.5,25.7,287.63],[231.58226,-15.2722,97291118,48.51,25.7,287.62],[231.60312,-15.2772,97314793,48.52,25.7,287.62],[231.62398,-15.28219,97338469,48.53,25.6,287.61],[231.64485,-15.28719,97362144,48.54,25.6,287.6],[231.66573,-15.29219,97385820,48.56,25.6,287.6],[231.6866,-15.29719,97409496,48.57,25.6,287.59],[231.70748,-15.30219,97433172,48.58,25.6,287.58],[231.72837,-15.30718,97456848,48.59,25.6,287.58],[231.74926,-15.31218,97480524,48.6,25.6,287.57],[231.77015,-15.31718,97504201,48.61,25.6,287.56],[231.79105,-15.32217,97527877,48.62,25.6,287.56],[231.81195,-15.32717,97551554,48.64,25.6,287.55],[231.83286,-15.33216,97575231,48.65,25.6,287.54],[231.85377,-15.33716,97598909,48.66,25.6,287.54],[231.87468,-15.34215,97622586,48.67,25.6,287.53],[231.8956,-15.34715,97646264,48.68,25.6,287.52],[231.91652,-15.35214,97669941,48.69,25.6,287.52],[231.93745,-15.35713,97693619,48.7,25.6,287.51],[231.95838,-15.36212,97717297,48.72,25.5,287.5],[231.97931,-15.36712,97740975,48.73,25.5,287.5],[232.00025,-15.37211,97764654,48.74,25.5,287.49],[232.02119,-15.3771,97788332,48.75,25.5,287.48],[232.04214,-15.38209,97812011,48.76,25.5,287.48],[232.06309,-15.38708,97835690,48.77,25.5,287.47],[232.08405,-15.39207,97859369,48.78,25.5,287.46],[232.10501,-15.39706,97883048,48.79,25.5,287.46]],
+  jupiter: [[149.06268,13.54898,691103448],[149.06156,13.54947,691067450],[149.06043,13.54995,691031464],[149.0593,13.55044,690995492],[149.05817,13.55093,690959533],[149.05704,13.55141,690923587],[149.05591,13.5519,690887654],[149.05478,13.55239,690851734],[149.05364,13.55288,690815827],[149.05251,13.55337,690779933],[149.05137,13.55386,690744053],[149.05023,13.55435,690708185],[149.04909,13.55484,690672330],[149.04795,13.55533,690636488],[149.04681,13.55582,690600660],[149.04567,13.55631,690564844],[149.04452,13.5568,690529042],[149.04338,13.55729,690493252],[149.04223,13.55779,690457476],[149.04108,13.55828,690421712],[149.03993,13.55877,690385962],[149.03878,13.55927,690350225],[149.03763,13.55976,690314501],[149.03648,13.56026,690278789],[149.03532,13.56075,690243091],[149.03417,13.56125,690207406],[149.03301,13.56175,690171734],[149.03185,13.56224,690136075],[149.03069,13.56274,690100430],[149.02953,13.56324,690064797],[149.02837,13.56374,690029177],[149.0272,13.56424,689993571],[149.02604,13.56473,689957978],[149.02487,13.56523,689922397],[149.0237,13.56573,689886830],[149.02253,13.56623,689851276],[149.02136,13.56674,689815736],[149.02019,13.56724,689780208],[149.01902,13.56774,689744694],[149.01785,13.56824,689709192],[149.01667,13.56874,689673704],[149.01549,13.56925,689638230],[149.01432,13.56975,689602768],[149.01314,13.57025,689567320],[149.01196,13.57076,689531885],[149.01077,13.57126,689496463],[149.00959,13.57177,689461054],[149.00841,13.57227,689425659],[149.00722,13.57278,689390277],[149.00603,13.57329,689354909],[149.00484,13.57379,689319554],[149.00365,13.5743,689284212],[149.00246,13.57481,689248883],[149.00127,13.57532,689213568],[149.00008,13.57583,689178267],[148.99888,13.57633,689142978],[148.99769,13.57684,689107704],[148.99649,13.57735,689072442],[148.99529,13.57787,689037194],[148.99409,13.57838,689001960],[148.99289,13.57889,688966739]],
+  mars: [[162.52678,10.91283,138045441],[162.52954,10.91249,138020526],[162.53229,10.91215,137995615],[162.53504,10.91181,137970708],[162.53778,10.91148,137945804],[162.54052,10.91115,137920905],[162.54326,10.91082,137896010],[162.54599,10.91049,137871118],[162.54872,10.91016,137846231],[162.55144,10.90984,137821348],[162.55416,10.90952,137796468],[162.55687,10.9092,137771592],[162.55958,10.90888,137746721],[162.56228,10.90856,137721853],[162.56498,10.90825,137696990],[162.56768,10.90793,137672130],[162.57037,10.90762,137647274],[162.57306,10.90731,137622423],[162.57574,10.90701,137597575],[162.57842,10.9067,137572731],[162.58109,10.9064,137547892],[162.58376,10.90609,137523056],[162.58642,10.90579,137498224],[162.58908,10.9055,137473397],[162.59174,10.9052,137448573],[162.59439,10.9049,137423753],[162.59704,10.90461,137398938],[162.59968,10.90432,137374126],[162.60232,10.90403,137349319],[162.60495,10.90374,137324515],[162.60758,10.90346,137299716],[162.6102,10.90318,137274921],[162.61282,10.90289,137250130],[162.61544,10.90261,137225342],[162.61805,10.90234,137200559],[162.62066,10.90206,137175780],[162.62326,10.90179,137151005],[162.62586,10.90151,137126234],[162.62845,10.90124,137101467],[162.63104,10.90098,137076705],[162.63362,10.90071,137051946],[162.6362,10.90044,137027192],[162.63878,10.90018,137002441],[162.64135,10.89992,136977695],[162.64391,10.89966,136952953],[162.64647,10.8994,136928215],[162.64903,10.89915,136903481],[162.65158,10.8989,136878751],[162.65413,10.89864,136854025],[162.65668,10.89839,136829304],[162.65921,10.89815,136804586],[162.66175,10.8979,136779873],[162.66428,10.89766,136755164],[162.6668,10.89741,136730459],[162.66933,10.89717,136705758],[162.67184,10.89694,136681061],[162.67435,10.8967,136656369],[162.67686,10.89646,136631681],[162.67936,10.89623,136606997],[162.68186,10.896,136582317],[162.68436,10.89577,136557641]]
+};
+const DATA1 = DATA0 + (EPH.moon.length - 1) * STEP;
+const TILT = 23.436 * D2R;                            // tilt of the Earth's axis
+const STAR = { regulus: [152.452, 11.8345], spica: [201.655, -11.301] };   // positions for Dec 2026
+
+function sample(rows, t) {                            // 4-point Lagrange interpolation
+  const x = (t - DATA0) / STEP;
+  const i = Math.max(1, Math.min(rows.length - 3, Math.floor(x))), f = x - i;
+  const w = [-f*(f-1)*(f-2)/6, (f+1)*(f-1)*(f-2)/2, -(f+1)*f*(f-2)/2, (f+1)*f*(f-1)/6];
+  return rows[i].map((_, c) => w[0]*rows[i-1][c] + w[1]*rows[i][c] + w[2]*rows[i+1][c] + w[3]*rows[i+2][c]);
+}
+function sidereal(t) {                                // local sidereal time, degrees
+  const d = t / 86400e3 + 2440587.5 - 2451545;
+  return (((280.46061837 + 360.98564736629 * d + SITE.lon) % 360) + 360) % 360;
+}
+const U = Math.atan(0.99664719 * Math.tan(SITE.lat * D2R));
+const RHO_S = 0.99664719 * Math.sin(U) + SITE.elev / 6378137 * Math.sin(SITE.lat * D2R);
+const RHO_C = Math.cos(U) + SITE.elev / 6378137 * Math.cos(SITE.lat * D2R);
+
+function place(ra, dec, km, t) {                      // Earth-centred -> seen from the site
+  const lst = sidereal(t) * D2R;
+  let v = [Math.cos(dec*D2R)*Math.cos(ra*D2R), Math.cos(dec*D2R)*Math.sin(ra*D2R), Math.sin(dec*D2R)];
+  let far = 1;
+  if (km) {
+    const k = 6378.137 / km;
+    v = [v[0] - k*RHO_C*Math.cos(lst), v[1] - k*RHO_C*Math.sin(lst), v[2] - k*RHO_S];
+    far = Math.hypot(...v); v = v.map(c => c / far);
+  }
+  const de = Math.asin(v[2]), h = lst - Math.atan2(v[1], v[0]), la = SITE.lat * D2R;
+  const alt = Math.asin(Math.sin(la)*Math.sin(de) + Math.cos(la)*Math.cos(de)*Math.cos(h));
+  const az = Math.atan2(-Math.cos(de)*Math.sin(h), Math.sin(de)*Math.cos(la) - Math.cos(de)*Math.cos(h)*Math.sin(la));
+  const q = Math.atan2(Math.sin(h), Math.tan(la)*Math.cos(de) - Math.sin(de)*Math.cos(h));
+  return { v, far, alt: alt*R2D, az: (az*R2D + 360) % 360, q: q*R2D };
+}
+function lift(alt) {                                  // refraction near the horizon, degrees
+  if (alt < -1.2) return 0;
+  return 1.02 / Math.tan((alt + 10.3 / (alt + 5.11)) * D2R) / 60;
+}
+function gap(a, b) {
+  const c = [a.v[1]*b.v[2]-a.v[2]*b.v[1], a.v[2]*b.v[0]-a.v[0]*b.v[2], a.v[0]*b.v[1]-a.v[1]*b.v[0]];
+  return Math.atan2(Math.hypot(...c), a.v[0]*b.v[0]+a.v[1]*b.v[1]+a.v[2]*b.v[2]) * R2D;
+}
+function sky(t) {
+  const o = {};
+  for (const n of ['sun', 'moon', 'venus', 'jupiter', 'mars']) {
+    const r = sample(EPH[n], t);
+    o[n] = place(r[0], r[1], r[2], t);
+    if (n === 'moon') { o.moon.lit = r[3]; o.moon.diam = r[4] / o.moon.far / 3600; o.moon.limb = r[5] + 180; }
+  }
+  for (const n in STAR) o[n] = place(...STAR[n], 0, t);
+  for (const n in o) o[n].seen = o[n].alt + lift(o[n].alt);
+  o.ms = gap(o.moon, o.spica); o.vm = gap(o.venus, o.moon); o.jr = gap(o.jupiter, o.regulus);
+  o.rm = gap(o.regulus, o.mars); o.mm = gap(o.moon, o.mars); o.vj = gap(o.venus, o.jupiter);
+  return o;
+}
+function crossing(name, level, rising, from, to) {    // when a body passes an altitude
+  const f = t => sky(t)[name].alt - level;
+  for (let t = from; t < to; t += 600e3) {
+    if (rising ? f(t) < 0 && f(t+600e3) >= 0 : f(t) >= 0 && f(t+600e3) < 0) {
+      let a = t, b = t + 600e3;
+      for (let i = 0; i < 20; i++) { const m = (a+b)/2; ((f(m) < 0) === rising) ? a = m : b = m; }
+      return (a + b) / 2;
+    }
+  }
+  return null;
+}
+
+// ---- helpers ---------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const local = t => new Date(t + EST);                 // read with getUTC*: gives EST
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const est = (d, h, m = 0) => Date.UTC(2026, 11, d, h, m) - EST;
+function hm(t) {
+  const d = local(Math.round(t / 60e3) * 60e3), h = d.getUTCHours();
+  return (h % 12 || 12) + ':' + String(d.getUTCMinutes()).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
+}
+const dayText = t => DAYS[local(t).getUTCDay()] + ', December ' + local(t).getUTCDate();
+const field = t => new Date(t + EST).toISOString().slice(0, 16);
+const POINTS = ['north','north-northeast','northeast','east-northeast','east','east-southeast','southeast','south-southeast',
+  'south','south-southwest','southwest','west-southwest','west','west-northwest','northwest','north-northwest'];
+const point = az => POINTS[Math.round(az / 22.5) % 16];
+const NAME = { venus:'Venus', moon:'Moon', spica:'Spica', mars:'Mars', regulus:'Regulus', jupiter:'Jupiter' };   // left to right
+const COLOR = { moon:'#f6f3e6', venus:'#b5f2dc', jupiter:'#ffd98a', mars:'#ff8a5c', regulus:'#8fd0ff', spica:'#8fd0ff' };
+const mix = (a, b, f) => a.map((c, i) => c + (b[i] - c) * f);
+const rgb = (c, a = 1) => `rgba(${c.map(Math.round).join(',')},${a})`;
+
+const SKY = [                                         // sun height, sky top, sky at horizon, snow
+  [-18, [11,18,48],   [27,38,82],    [38,50,84]],
+  [-12, [20,32,74],   [52,66,115],   [56,70,108]],
+  [-6,  [44,66,122],  [176,134,142], [104,118,152]],
+  [0,   [88,130,184], [240,204,176], [178,192,212]],
+  [8,   [70,132,196], [160,204,234], [226,234,242]] ];
+function skyColor(alt) {
+  if (alt <= -18) return SKY[0].slice(1);
+  for (let i = 1; i < SKY.length; i++) if (alt < SKY[i][0]) {
+    const f = (alt - SKY[i-1][0]) / (SKY[i][0] - SKY[i-1][0]);
+    return [1, 2, 3].map(k => mix(SKY[i-1][k], SKY[i][k], f));
+  }
+  return SKY[4].slice(1);
+}
+
+// Main stars of Leo and Virgo, and Arcturus: J2000 position moved to Dec 2026, and the lines between them.
+const stars = list => list.map(([ra, dec, size]) => ({
+  ra: ra + (3.075 + 1.336*Math.sin(ra*D2R)*Math.tan(dec*D2R)) * 27 / 240,
+  dec: dec + 20.04*Math.cos(ra*D2R) * 27 / 3600, size }));
+const FIGURES = [
+  [stars([[152.093,11.967,1.6],[151.833,16.763,1.4],[154.993,19.842,2.1],[154.173,23.417,1.4],[148.191,26.007,1.3],
+    [146.463,23.774,1.6],[168.527,20.524,1.8],[177.265,14.572,2.1],[168.560,15.430,1.5]]),
+    [[0,1],[1,2],[2,3],[3,4],[4,5],[2,6],[6,7],[7,8],[8,0],[6,8]]],
+  [stars([[201.298,-11.161,1.6],[197.487,-5.539,1.1],[190.415,-1.449,1.7],[184.976,-.667,1.2],[177.674,1.765,1.3],
+    [193.901,3.397,1.4],[195.544,10.959,1.6],[203.673,-.596,1.4]]),
+    [[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[5,7],[7,0]]],
+  [stars([[213.915,19.182,2.8]]), []] ];
+
+// ---- state -----------------------------------------------------------------
+const BEST = [est(31, 5, 30), est(31, 6, 45)];          // best view
+let start = BEST[0], stop = BEST[1], now = start, running = false, last = 0;
+
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * k), h = Math.round(r.height * k);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const g = canvas.getContext('2d');
+  g.setTransform(k, 0, 0, k, 0, 0);
+  return [g, r.width, r.height];
+}
+const FONT = 'Bahnschrift,"DIN Alternate","Avenir Next",Avenir,"Segoe UI",sans-serif';
+
+// ---- sky picture -----------------------------------------------------------
+let lastSpot = {};                                    // where each name was put last time, so names don't jump about
+function drawSky(s) {
+  const [g, W, H] = fit($('sky')), view = $('view').value, wide = view === 'wide';
+  const [top, low, snow] = skyColor(s.sun.alt);
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, rgb(top)); grad.addColorStop(1, rgb(low));
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+
+  // Whole sky: face halfway between Venus and Jupiter, horizon along the bottom.
+  // Close up: aim at the middle of the group. "Up" is always up.
+  const dir = p => { const a = p.seen*D2R, z = p.az*D2R; return [Math.cos(a)*Math.sin(z), Math.cos(a)*Math.cos(z), Math.sin(a)]; };
+  let az0, alt0, scale, cy;
+  if (wide) {
+    const w = p => Math.max(.001, Math.min(1, (p.alt + 20) / 20)), wv = w(s.venus), wj = w(s.jupiter);
+    az0 = Math.atan2(wv*Math.sin(s.venus.az*D2R) + wj*Math.sin(s.jupiter.az*D2R), wv*Math.cos(s.venus.az*D2R) + wj*Math.cos(s.jupiter.az*D2R));
+    alt0 = 0; cy = H - 44; scale = Math.min((H - 84) / 1.2, (W/2 - 30) / .94);
+  } else {
+    const [p, q] = view === 'spica' ? [s.moon, s.spica] : [s.jupiter, s.mars];
+    const a = dir(p), b = dir(q), c = a.map((x, i) => x + b[i]);
+    az0 = Math.atan2(c[0], c[1]); alt0 = Math.atan2(c[2], Math.hypot(c[0], c[1]));
+    cy = H*.53; scale = Math.min(W, H * 1.05) / ((view === 'spica' ? Math.max(11, s.ms * 1.5) : 19) * D2R);
+  }
+  const xy = (az, alt) => {
+    const d = az*D2R - az0, e = alt*D2R;
+    const k = 2 / Math.max(.05, 1 + Math.sin(alt0)*Math.sin(e) + Math.cos(alt0)*Math.cos(e)*Math.cos(d));
+    return [W/2 + scale*k*Math.cos(e)*Math.sin(d), cy - scale*k*(Math.cos(alt0)*Math.sin(e) - Math.sin(alt0)*Math.cos(e)*Math.cos(d))];
+  };
+  const at = p => xy(p.az, p.seen);
+  const infront = p => Math.cos(p.az*D2R - az0) > -.3;
+
+  // The ecliptic: the Sun's yearly path, which the Moon and planets stay close to.
+  let eclipticEnd = null;
+  if (wide) {
+    g.strokeStyle = 'rgba(255,255,255,.42)'; g.lineWidth = 1.5; g.setLineDash([2, 7]); g.lineCap = 'round'; g.beginPath();
+    let pen = false;
+    for (let L = 0; L <= 360; L += 2) {
+      const p = place(Math.atan2(Math.cos(TILT)*Math.sin(L*D2R), Math.cos(L*D2R))*R2D, Math.asin(Math.sin(TILT)*Math.sin(L*D2R))*R2D, 0, now);
+      if (p.alt < -3 || !infront(p)) { pen = false; continue; }
+      const q = xy(p.az, p.alt); g[pen ? 'lineTo' : 'moveTo'](...q); pen = true;
+      if (q[0] > W*.02 && q[0] < W*.98 && p.alt > 5 && (!eclipticEnd || p.alt < eclipticEnd[2])) eclipticEnd = [...q, p.alt];
+    }
+    g.stroke(); g.setLineDash([]); g.lineCap = 'butt';
+  }
+
+  // Stars fade out as daylight comes.
+  const dark = Math.max(0, Math.min(1, (-s.sun.alt - 4) / 10));
+  if (dark > 0) for (const [stars, lines] of FIGURES) {
+    const p = stars.map(q => place(q.ra, q.dec, 0, now)), pts = p.map(q => xy(q.az, q.alt + lift(q.alt)));
+    g.strokeStyle = `rgba(190,205,240,${.2*dark})`; g.lineWidth = 1; g.beginPath();
+    for (const [i, j] of lines) if (infront(p[i]) && infront(p[j])) { g.moveTo(...pts[i]); g.lineTo(...pts[j]); }
+    g.stroke();
+    pts.forEach(([x, y], i) => { if (!infront(p[i])) return; g.fillStyle = `rgba(226,234,255,${.9*dark})`; g.beginPath(); g.arc(x, y, stars[i].size, 0, 7); g.fill(); });
+  }
+
+  const P = {}; for (const n in NAME) P[n] = at(s[n]);
+  const trueR = s.moon.diam / 2 * D2R * scale, moonR = Math.max(wide ? 8 : 5, trueR);
+  const size = { moon: moonR, venus: 6, jupiter: 5, mars: 4, regulus: 3, spica: 3.2 };
+  const show = Object.keys(NAME).filter(n => infront(s[n]));
+
+  if (!wide) {                                        // a typical 7-degree binocular view
+    const [p, q] = view === 'spica' ? [P.moon, P.spica] : [P.jupiter, P.regulus];
+    g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1.5; g.beginPath();
+    g.arc((p[0]+q[0])/2, (p[1]+q[1])/2, 3.5*D2R*scale, 0, 7); g.stroke();
+  }
+
+  // Close up: lines between the objects, with the gap written alongside.
+  const taken = [], gapText = [];
+  const link = (p, q, r1, deg, strong) => {
+    const L = Math.hypot(q[0]-p[0], q[1]-p[1]), u = [(q[0]-p[0])/L, (q[1]-p[1])/L];
+    if (L < r1 + 40) return;
+    g.strokeStyle = strong ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.35)'; g.lineWidth = strong ? 1.5 : 1;
+    g.beginPath(); g.moveTo(p[0]+u[0]*(r1+7), p[1]+u[1]*(r1+7)); g.lineTo(q[0]-u[0]*13, q[1]-u[1]*13); g.stroke();
+    let n = [-u[1], u[0]]; if (n[1] > 0) n = [-n[0], -n[1]];         // write above the line
+    gapText.push([deg.toFixed(1) + '°', (p[0]+q[0])/2 + n[0]*24, (p[1]+q[1])/2 + n[1]*17, strong]);
+    for (let i = 1; i < 20; i++) taken.push([p[0]+u[0]*L*i/20-2, p[1]+u[1]*L*i/20-2, 4, 4]);
+  };
+  if (view === 'spica') link(P.moon, P.spica, moonR, s.ms, true);
+  if (view === 'leo') { link(P.jupiter, P.regulus, 6, s.jr, true); link(P.mars, P.regulus, 6, s.rm, true); }
+
+  // Planets: points of light, so their size here only shows brightness.
+  for (const n of show) if (n !== 'moon') {
+    const p = P[n], r = size[n], h = g.createRadialGradient(...p, 0, ...p, r*4.5);
+    h.addColorStop(0, COLOR[n] + 'aa'); h.addColorStop(1, COLOR[n] + '00');
+    g.fillStyle = h; g.beginPath(); g.arc(...p, r*4.5, 0, 7); g.fill();
+    g.fillStyle = COLOR[n]; g.beginPath(); g.arc(...p, r, 0, 7); g.fill();
+  }
+
+  // Moon, lit side turned the way it appears from here.
+  if (infront(s.moon)) {
+    const M = P.moon, halo = g.createRadialGradient(...M, moonR, ...M, moonR*4);
+    halo.addColorStop(0, `rgba(246,243,230,${.1 + .18*dark})`); halo.addColorStop(1, 'rgba(246,243,230,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(...M, moonR*4, 0, 7); g.fill();
+    const up = xy(s.moon.az, s.moon.seen + .2), lean = Math.atan2(up[0]-M[0], M[1]-up[1]);   // which way is up at this spot
+    const th = (s.moon.limb - s.moon.q) * D2R, k = s.moon.lit / 100;
+    g.save(); g.translate(...M); g.rotate(Math.atan2(-Math.cos(th), -Math.sin(th)) + lean);
+    g.fillStyle = rgb(mix(top, [120,130,155], .35)); g.beginPath(); g.arc(0, 0, moonR, 0, 7); g.fill();
+    g.fillStyle = COLOR.moon; g.beginPath(); g.arc(0, 0, moonR, -Math.PI/2, Math.PI/2);
+    g.ellipse(0, 0, Math.abs(2*k-1)*moonR, moonR, 0, Math.PI/2, -Math.PI/2, k < .5); g.fill(); g.restore();
+  }
+
+  // Snow-covered ground, see-through so objects that have set still show.
+  g.beginPath();
+  for (let d = -110; d <= 110; d += 2) g[d === -110 ? 'moveTo' : 'lineTo'](...xy(az0*R2D + d, 0));
+  g.lineTo(W*4, H*5); g.lineTo(-W*3, H*5); g.closePath();
+  g.fillStyle = rgb(snow, .86); g.fill();
+  const groundInk = s.sun.alt > -3 ? '#16213a' : '#fff';
+  g.fillStyle = groundInk; g.font = '15px ' + FONT; g.textAlign = 'center';
+  let lastX = -1e9;
+  ['North','Northeast','East','Southeast','South','Southwest','West','Northwest'].map((n, i) => [((i*45 - az0*R2D + 900) % 360) - 180, n, i])
+    .sort((a, b) => a[0] - b[0]).forEach(([off, n, i]) => {
+      const [x, y] = xy(i*45, 0), w = g.measureText(n).width / 2;
+      if (Math.abs(off) < 85 && x - w > 4 && x + w < W - 4 && x - w > lastX) { g.fillText(n, x, y + 24); lastX = x + w + 8; }
+    });
+
+  // Names and gaps go last so nothing covers them. Each name takes the first free spot around its object.
+  const box = document.querySelector('.over').getBoundingClientRect(), stage = $('sky').getBoundingClientRect();
+  taken.push([box.left - stage.left, box.top - stage.top, box.width, box.height]);
+  for (const n of show) taken.push([P[n][0] - size[n] - 3, P[n][1] - size[n] - 3, 2*size[n] + 6, 2*size[n] + 6]);
+  const hit = (a, b) => Math.max(0, Math.min(a[0]+a[2], b[0]+b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1]+a[3], b[1]+b[3]) - Math.max(a[1], b[1]));
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [text, x, y, strong] of gapText) {
+    g.font = '600 19px ' + FONT; g.fillStyle = '#fff'; g.fillText(text, x, y);
+    const w = g.measureText(text).width; taken.push([x - w/2 - 3, y - 11, w + 6, 22]);
+  }
+  g.font = '600 16px ' + FONT;
+  const ORDER = { moon: 'BRLT', venus: 'RTLB', jupiter: 'RBTL', mars: 'TLRB', regulus: 'LBTR', spica: 'LTBR' };
+  for (const n of show) {
+    const [x, y] = P[n], r = size[n], w = g.measureText(NAME[n]).width;
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+    const spots = { R: [x + r + 8 + w/2, y], L: [x - r - 8 - w/2, y], T: [x, y - r - 15], B: [x, y + r + 16] };
+    let best = null;
+    [...ORDER[n]].forEach((c, i) => {
+      const [cx, cyy] = spots[c], b = [cx - w/2 - 2, cyy - 10, w + 4, 20];
+      let cost = i * 12 - (lastSpot[view + n] === c ? 30 : 0);
+      for (const t of taken) cost += hit(b, t) * 3;
+      cost += (b[2]*b[3] - hit(b, [4, 4, W - 8, H - 8])) * 5;
+      if (!best || cost < best[0]) best = [cost, c, cx, cyy, b];
+    });
+    lastSpot[view + n] = best[1]; taken.push(best[4]);
+    g.fillStyle = s[n].seen < 0 ? groundInk : '#fff'; g.fillText(NAME[n], best[2], best[3]);
+  }
+  g.font = '14px ' + FONT; g.fillStyle = 'rgba(255,255,255,.85)';
+  if (!wide) {
+    const [p, q] = view === 'spica' ? [P.moon, P.spica] : [P.jupiter, P.regulus];
+    g.fillText('Binocular view, 7° wide', (p[0]+q[0])/2, Math.min(H - 14, (p[1]+q[1])/2 + 3.5*D2R*scale + 16));
+  }
+  g.textBaseline = 'alphabetic';
+  return { az: (az0*R2D + 360) % 360, alt: wide ? null : alt0*R2D };
+}
+
+// ---- height chart ----------------------------------------------------------
+const PAD = 8;                                        // half the slider thumb
+let chartKey = '', chartImage = null;
+function drawChart() {
+  const [g, W, H] = fit($('chart')), key = [start, stop, W, H, window.devicePixelRatio].join();
+  const X = t => PAD + (t - start) / (stop - start) * (W - 2*PAD), Y = alt => H - 26 - Math.max(0, alt) / 68 * (H - 40);
+  if (key !== chartKey) {
+    chartKey = key;
+    for (let x = 0; x < W; x += 2) {
+      const t = start + (x - PAD) / (W - 2*PAD) * (stop - start);
+      const col = skyColor(place(...sample(EPH.sun, Math.max(DATA0, Math.min(DATA1, t))), t).alt);
+      g.fillStyle = rgb(mix(col[0], [16,28,64], .35)); g.fillRect(x, 0, 3, H);
+    }
+    const hours = (stop - start) / 3600e3, every = [.25,.5,1,2,3,6].find(e => hours / e * 62 < W) || 6;
+    g.font = '13px ' + FONT; g.textAlign = 'center';
+    const mid = est(30, 0);
+    for (let t = mid + Math.ceil((start - mid) / (every*3600e3)) * every*3600e3; t <= stop; t += every*3600e3) {
+      g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(X(t), 0, 1, H - 24);
+      if (X(t) > 28 && X(t) < W - 28) { g.fillStyle = '#fff'; g.fillText(every < 1 ? hm(t) : hm(t).replace(':00', ''), X(t), H - 8); }
+    }
+    g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, H - 25, W, 1);
+    for (const n of ['mars', 'jupiter', 'venus', 'moon']) {
+      let pen = false; g.strokeStyle = COLOR[n]; g.lineWidth = n === 'moon' ? 3 : 2; g.beginPath();
+      for (let i = 0; i <= 240; i++) {
+        const t = start + (stop - start) * i / 240, alt = place(...sample(EPH[n], t).slice(0, 3), t).alt;
+        if (alt < 0) { pen = false; continue; }
+        g[pen ? 'lineTo' : 'moveTo'](X(t), Y(alt)); pen = true;
+      }
+      g.stroke();
+    }
+    chartImage = document.createElement('canvas');
+    chartImage.width = $('chart').width; chartImage.height = $('chart').height;
+    chartImage.getContext('2d').drawImage($('chart'), 0, 0);
+  } else g.drawImage(chartImage, 0, 0, W, H);
+  g.fillStyle = '#fff'; g.fillRect(X(now) - 1, 0, 2, H - 24);
+  g.beginPath(); g.arc(X(now), 8, 7, 0, 7); g.fill();
+}
+
+// ---- words and numbers -----------------------------------------------------
+const RISE = {}, SET = {};
+for (const n of ['sun', ...Object.keys(NAME)]) {
+  const level = n === 'sun' || n === 'moon' ? -.833 : -.567;
+  RISE[n] = crossing(n, level, true, DATA0, DATA1); SET[n] = crossing(n, level, false, DATA0, DATA1);
+}
+let highest = RISE.moon;
+for (let t = RISE.moon; t < SET.moon; t += 60e3) if (sky(t).moon.alt > sky(highest).moon.alt) highest = t;
+const dawn = crossing('sun', -12, true, DATA0, DATA1);
+const EVENTS = [
+  [RISE.jupiter, 'Jupiter rises, Wednesday evening'], [RISE.mars, 'Mars rises, Wednesday evening'],
+  [RISE.moon, 'Moon rises'], [RISE.venus, 'Venus rises'],
+  [BEST[0], `Best view, until ${hm(BEST[1])}`],
+  [highest, `Moon at its highest, ${Math.round(sky(highest).moon.alt)}° up`],
+  [dawn, 'Sky starts to brighten'], [RISE.sun, 'Sunrise'],
+  [SET.jupiter, 'Jupiter sets'], [SET.mars, 'Mars sets'], [SET.moon, 'Moon sets'] ].sort((a, b) => a[0] - b[0]);
+
+for (const [t, text] of EVENTS) {
+  const li = document.createElement('li'), b = document.createElement('button'), tm = document.createElement('time'), sp = document.createElement('span');
+  b.type = 'button'; tm.textContent = hm(t); sp.textContent = text; b.append(tm, sp);
+  b.onclick = () => { halt(); if (t === BEST[0]) { now = t; range(...BEST); draw(); } else goTo(t); };
+  li.append(b); $('times').append(li);
+}
+const a = sky(BEST[0]), b = sky(BEST[1]);
+$('note').textContent = `The description gives no date, but its Moon matches this morning: ${Math.round(a.moon.lit)}% lit and about 7° from Spica. A day earlier the gap was 20°; a day later the Moon is only 34% lit and on Spica's other side. ` +
+  `From here the Moon is ${a.ms.toFixed(1)}° from Spica at 5:30 AM and ${b.ms.toFixed(1)}° at 6:45, a little more than the 6.3° described. It sits to the right of Spica at about the same height, and dips to the lower right by the end. ` +
+  `Venus rises at ${hm(RISE.venus)}, and JPL gives its brightness as magnitude −4.6, not −4.9. ` +
+  `Jupiter (${a.jr.toFixed(1)}° from Regulus) and Mars (${a.rm.toFixed(1)}°) are as described.`;
+$('note2').textContent = 'The dotted line is the ecliptic, the path the Moon and planets keep close to. In the whole-sky view the Moon is drawn larger than life so its shape shows; the two close views show its true size.';
+$('site').textContent = `${SITE.lat}, ${SITE.lon}`;
+
+const GAPS = [['ms', 'Moon and Spica'], ['vm', 'Venus and Moon'], ['mm', 'Moon and Mars'], ['jr', 'Jupiter and Regulus'], ['rm', 'Regulus and Mars'], ['vj', 'Venus and Jupiter']];
+$('gaps').innerHTML = GAPS.map(([k, n]) => `<tr><th scope="row">${n}</th><td class="n" id="${k}d"></td><td class="n" id="${k}s"></td><td class="n" id="${k}w"></td></tr>`).join('');
+$('where').innerHTML = Object.keys(NAME).map(n => `<tr><th scope="row">${NAME[n]}</th><td id="${n}h"></td><td id="${n}a"></td><td>${hm(RISE[n])}</td><td>${hm(SET[n])}</td></tr>`).join('');
+
+function draw() {
+  const s = sky(now), aim = drawSky(s);
+  drawChart();
+  $('clock').textContent = hm(now); $('day').textContent = dayText(now);
+  $('look').textContent = `Looking ${point(aim.az)}` + (aim.alt === null ? '' : `, ${Math.max(0, Math.round(aim.alt))}° up`);
+  $('moonaz').textContent = `Moon azimuth ${s.moon.az.toFixed(1)}°, ` +
+    (s.moon.seen > 0 ? `${Math.round(s.moon.seen)}° up` : 'below the horizon');
+  for (const [k] of GAPS) {
+    $(k + 'd').textContent = s[k].toFixed(2) + '°';
+    $(k + 's').textContent = Math.round(s[k] * 3600).toLocaleString('en-US');
+    $(k + 'w').textContent = (s[k] / s.moon.diam).toFixed(1);
+  }
+  for (const n in NAME) {
+    const up = s[n].seen > 0;
+    $(n + 'h').textContent = up ? Math.round(s[n].seen) + '° up' : 'Below horizon';
+    $(n + 'a').textContent = up ? `${s[n].az.toFixed(1)}° ${point(s[n].az)}` : '–';
+  }
+  $('scrub').value = now; $('scrub').setAttribute('aria-valuetext', hm(now) + ', ' + dayText(now));
+}
+
+// ---- controls --------------------------------------------------------------
+function range(a, b) {
+  start = a; stop = b; $('from').value = field(a); $('to').value = field(b);
+  $('scrub').min = a; $('scrub').max = b; $('msg').textContent = '';
+  now = Math.max(a, Math.min(b, now));
+}
+function goTo(t) {                                    // widen the range if t is outside it
+  now = t; range(t < start ? Math.floor(t / 1800e3) * 1800e3 : start, t > stop ? Math.ceil(t / 1800e3) * 1800e3 : stop); draw();
+}
+let oldSpeed = null;                                  // speed to go back to after "Show now"
+function halt() {
+  running = false; $('run').textContent = 'Start';
+  if (oldSpeed) { $('speed').value = oldSpeed; oldSpeed = null; }
+}
+$('speed').onchange = () => { oldSpeed = null; };
+function tick(ts) {
+  if (!running) return;
+  now += Math.min(ts - last, 250) * +$('speed').value; last = ts;
+  if (now >= stop) { if ($('loop').checked) now = start; else { now = stop; halt(); } }
+  draw();
+  if (running) requestAnimationFrame(tick);
+}
+$('run').onclick = () => {
+  if (running) return halt();
+  if (!readRange()) return;
+  if (now >= stop) now = start;
+  running = true; $('run').textContent = 'Stop'; last = performance.now(); requestAnimationFrame(tick);
+};
+function readRange() {
+  const a = Date.parse($('from').value + 'Z') - EST, b = Date.parse($('to').value + 'Z') - EST;
+  let m = '';
+  if (isNaN(a) || isNaN(b)) m = 'Enter both a start time and a stop time.';
+  else if (a < DATA0 || b > DATA1) m = 'Choose times between 4:00 PM on December 30 and 10:00 PM on December 31.';
+  else if (b - a < 60e3) m = 'The stop time must be later than the start time.';
+  $('msg').textContent = m;
+  if (m) { halt(); return false; }
+  if (a !== start || b !== stop) { const moved = a !== start; range(a, b); if (moved) now = a; draw(); }
+  return true;
+}
+$('from').onchange = $('to').onchange = readRange;
+$('scrub').oninput = () => { halt(); now = +$('scrub').value; draw(); };
+$('view').onchange = draw;
+$('now').onclick = () => {
+  const t = Date.now();
+  if (t < DATA0 || t > DATA1) { $('msg').textContent = 'This page covers 4:00 PM on December 30 to 10:00 PM on December 31, 2026.'; return; }
+  halt(); oldSpeed = $('speed').value; $('speed').value = '1'; goTo(t); $('run').click();
+};
+for (const id of ['from', 'to']) { $(id).min = field(DATA0); $(id).max = field(DATA1); }
+addEventListener('resize', draw);
+range(start, stop); draw();
+</script>
+</body>
+</html>
